@@ -4,6 +4,7 @@ include "device-specific.kdl"
 spawn-at-startup "dbus-update-activation-environment" "--systemd" "WAYLAND_DISPLAY" "XDG_CURRENT_DESKTOP"
 spawn-at-startup "ignis" "init"
 spawn-at-startup "AyuGram" "-startintray"
+spawn-at-startup "gsr-ui"
 
 // ENVIRONMENT
 environment {

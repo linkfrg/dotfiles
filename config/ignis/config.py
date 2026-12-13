@@ -5,6 +5,7 @@ from ignis.command_manager import CommandManager
 from ignis.css_manager import CssInfoPath, CssManager
 from ignis.icon_manager import IconManager
 from ignis.services.wallpaper import WallpaperService
+from services.material import MaterialService
 from user_options import user_options
 
 from modules import (
@@ -16,6 +17,7 @@ from modules import (
     VolumeOsd,
 )
 
+material = MaterialService.get_default()
 icon_manager = IconManager.get_default()
 css_manager = CssManager.get_default()
 command_manager = CommandManager.get_default()
@@ -76,4 +78,7 @@ command_manager.add_command(
 )
 command_manager.add_command(
     "volume-osd-toggle-mute", lambda *_: volume_osd.toggle_mute()
+)
+command_manager.add_command(
+    "set-wallpaper", lambda args: material.generate_colors(args)
 )

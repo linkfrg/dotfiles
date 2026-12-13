@@ -36,7 +36,33 @@
 
     flake-parts.url = "github:hercules-ci/flake-parts";
     import-tree.url = "github:denful/import-tree";
+
+    spicetify-nix.url = "github:Gerg-L/spicetify-nix";
   };
 
-  outputs = inputs: inputs.flake-parts.lib.mkFlake {inherit inputs;} (inputs.import-tree ./modules);
+  outputs = {nixpkgs, ...} @ inputs: let
+    systems = ["x86_64-linux" "aarch64-linux"];
+    forAllSystems = nixpkgs.lib.genAttrs systems;
+  in
+    inputs.flake-parts.lib.mkFlake {inherit inputs;} (inputs.import-tree ./modules)
+    // {
+      devShells = forAllSystems (system: let
+        pkgs = import nixpkgs {inherit system;};
+        # pkgs = nixpkgs.legacyPackages.${system};
+      in {
+        default = pkgs.mkShell {
+          packages = with pkgs;
+            [
+              python313Packages.jinja2
+              python313Packages.materialyoucolor
+              python313Packages.pillow
+            ]
+            ++ [
+              inputs.ignis.packages.${pkgs.system}.ignis
+              inputs.ignis.packages.${pkgs.system}.python313Packages.ignis-applications
+              inputs.ignis.packages.${pkgs.system}.python313Packages.ignis-notifications
+            ];
+        };
+      });
+    };
 }

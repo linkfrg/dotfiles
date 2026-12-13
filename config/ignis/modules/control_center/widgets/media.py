@@ -1,16 +1,16 @@
+import asyncio
 import os
 
 import ignis
-import asyncio
-from ignis import widgets
-from ignis.services.mpris import MprisService, MprisPlayer
-from ignis import utils
-from services.material import MaterialService
+from ignis import utils, widgets
+from ignis.css_manager import CssInfoString, CssManager
+from ignis_mpris import PlaybackStatus, Player
 from jinja2 import Template
-from ignis.css_manager import CssManager, CssInfoString
 
+from services.material import MaterialService
+from setup import get_mpris_service
 
-mpris = MprisService.get_default()
+mpris = get_mpris_service()
 css_manager = CssManager.get_default()
 material = MaterialService.get_default()
 
@@ -28,12 +28,20 @@ PLAYER_ICONS = {
 }
 
 
+def get_playback_icon(status: PlaybackStatus) -> str:
+
+    if status == PlaybackStatus.Playing:
+        return "media-playback-pause-symbolic"
+    else:
+        return "media-playback-start-symbolic"
+
+
 class Player(widgets.Revealer):
-    def __init__(self, player: MprisPlayer) -> None:
+    def __init__(self, player: Player) -> None:
         self._player = player
         self._colors_path = f"{MEDIA_SCSS_CACHE_DIR}/{self.clean_desktop_entry()}.scss"
-        player.connect("closed", lambda x: self.destroy())
-        player.connect("notify::art-url", lambda x, y: self.load_colors())
+        player.connect_removed(lambda: self.destroy())
+        player.connect_cached_cover_art(lambda _: self.load_colors())
         self.load_colors()
 
         super().__init__(
@@ -70,7 +78,9 @@ class Player(widgets.Revealer):
                                         child=[
                                             widgets.Label(
                                                 ellipsize="end",
-                                                label=player.bind("title"),
+                                                label=player.bind_metadata(
+                                                    lambda x: x.title
+                                                ),
                                                 max_width_chars=30,
                                                 halign="start",
                                                 css_classes=[
@@ -78,7 +88,9 @@ class Player(widgets.Revealer):
                                                 ],
                                             ),
                                             widgets.Label(
-                                                label=player.bind("artist"),
+                                                label=player.bind_metadata(
+                                                    lambda x: x.artist
+                                                ),
                                                 max_width_chars=30,
                                                 ellipsize="end",
                                                 halign="start",
@@ -90,29 +102,31 @@ class Player(widgets.Revealer):
                                     ),
                                     widgets.Button(
                                         child=widgets.Icon(
-                                            image=player.bind(
-                                                "playback_status",
-                                                lambda value: "media-playback-pause-symbolic"
-                                                if value == "Playing"
-                                                else "media-playback-start-symbolic",
+                                            image=player.bind_playback_status(
+                                                lambda x: get_playback_icon(x)
                                             ),
                                             pixel_size=18,
                                         ),
                                         on_click=lambda x: asyncio.create_task(
-                                            player.play_pause_async()
+                                            player.play_pause()
                                         ),
-                                        visible=player.bind("can_play"),
-                                        css_classes=player.bind(
-                                            "playback_status",
-                                            lambda value: [
-                                                self.get_css("media-playback-button"),
-                                                "playing",
-                                            ]
-                                            if value == "Playing"
-                                            else [
-                                                self.get_css("media-playback-button"),
-                                                "paused",
-                                            ],
+                                        visible=player.can_play,
+                                        css_classes=player.bind_playback_status(
+                                            lambda value: (
+                                                [
+                                                    self.get_css(
+                                                        "media-playback-button"
+                                                    ),
+                                                    "playing",
+                                                ]
+                                                if value == PlaybackStatus.Playing
+                                                else [
+                                                    self.get_css(
+                                                        "media-playback-button"
+                                                    ),
+                                                    "paused",
+                                                ]
+                                            ),
                                         ),
                                     ),
                                 ],
@@ -125,16 +139,14 @@ class Player(widgets.Revealer):
                         style="padding: 1rem;",
                         child=[
                             widgets.Scale(
-                                value=player.bind("position"),
-                                max=player.bind("length"),
+                                value=player.bind_position(),
+                                max=player.bind_metadata(lambda x: x.length or 1),
                                 hexpand=True,
                                 css_classes=[self.get_css("media-scale")],
                                 on_change=lambda x: asyncio.create_task(
                                     self._player.set_position_async(x.value)
                                 ),
-                                visible=player.bind(
-                                    "position", lambda value: value != -1
-                                ),
+                                visible=player.bind_position(lambda value: value != -1),
                             ),
                             widgets.Button(
                                 child=widgets.Icon(
@@ -145,7 +157,7 @@ class Player(widgets.Revealer):
                                 on_click=lambda x: asyncio.create_task(
                                     player.previous_async()
                                 ),
-                                visible=player.bind("can_go_previous"),
+                                visible=player.bind_can_go_previous(),
                                 style="margin-left: 1rem;",
                             ),
                             widgets.Button(
@@ -157,7 +169,7 @@ class Player(widgets.Revealer):
                                 on_click=lambda x: asyncio.create_task(
                                     player.next_async()
                                 ),
-                                visible=player.bind("can_go_next"),
+                                visible=player.bind_can_go_next(),
                                 style="margin-left: 1rem;",
                             ),
                         ],
@@ -171,8 +183,11 @@ class Player(widgets.Revealer):
             return PLAYER_ICONS["firefox"]
         elif self._player.desktop_entry == "spotify":
             return PLAYER_ICONS["spotify"]
-        elif self._player.track_id is not None:
-            if "chromium" in self._player.track_id or "chrome" in self._player.track_id:
+        elif self._player.metadata.track_id is not None:
+            if (
+                "chromium" in self._player.metadata.track_id
+                or "chrome" in self._player.metadata.track_id
+            ):
                 return PLAYER_ICONS["chrome"]
 
         return PLAYER_ICONS[None]
@@ -185,10 +200,10 @@ class Player(widgets.Revealer):
         return f"{class_name}-{self.clean_desktop_entry()}"
 
     def load_colors(self) -> None:
-        if not self._player.art_url:
+        if not self._player.cached_cover_art:
             art_url = MEDIA_ART_FALLBACK
         else:
-            art_url = self._player.art_url
+            art_url = self._player.cached_cover_art
 
         colors = material.get_colors_from_img(art_url, True)
         colors["art_url"] = art_url
@@ -216,13 +231,14 @@ class Media(widgets.Box):
     def __init__(self):
         super().__init__(
             vertical=True,
-            setup=lambda self: mpris.connect(
-                "player_added", lambda x, player: self.__add_player(player)
+            setup=lambda self: mpris.connect_player_added(
+                lambda player: self.__add_player(player)
             ),
             css_classes=["rec-unset"],
         )
 
-    def __add_player(self, obj: MprisPlayer) -> None:
+    def __add_player(self, obj: Player) -> None:
+        print(obj)
         player = Player(obj)
         self.append(player)
         player.set_reveal_child(True)

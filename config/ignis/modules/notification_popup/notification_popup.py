@@ -1,6 +1,6 @@
-from gi.repository import IgnisNotificationsGLib
 from ignis import utils, widgets
 from ignis.window_manager import WindowManager
+from ignis_notifications import Notification
 from setup import get_notification_service
 
 from ..shared_widgets import NotificationWidget
@@ -13,7 +13,7 @@ window_manager = WindowManager.get_default()
 class Popup(widgets.Box):
     def __init__(
         self,
-        notification: IgnisNotificationsGLib.Notification,
+        notification: Notification,
     ):
         self._destroyed = False
 
@@ -37,14 +37,13 @@ class PopupBox(widgets.Box):
             valign="start",
         )
 
-        service.connect(
-            "notified",
-            lambda x, id, notification, replace: self.__on_notified(notification),
+        service.on_notified(
+            lambda id, notification, replace: self.__on_notified(notification)
         )
 
     def __on_notified(
         self,
-        notification: IgnisNotificationsGLib.Notification,
+        notification: Notification,
     ) -> None:
         popup = Popup(notification=notification)
 
@@ -54,9 +53,7 @@ class PopupBox(widgets.Box):
         self._window.visible = True
         popup.outer.reveal_child = True
 
-        notification.connect(
-            "closed", lambda x, reason, popup=popup: self.destroy_popup(popup)
-        )
+        notification.on_closed(lambda reason, popup=popup: self.destroy_popup(popup))
 
         utils.Timeout(3000, lambda popup=popup: self.destroy_popup(popup))
 

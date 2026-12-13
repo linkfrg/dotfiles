@@ -4,7 +4,7 @@
       enable = true;
       enableDefaultConfig = false;
 
-      matchBlocks = {
+      settings = {
         "github.com" = {
           identityFile = "/run/secrets/ssh/github/private";
         };

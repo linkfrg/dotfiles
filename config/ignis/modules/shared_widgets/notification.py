@@ -1,11 +1,19 @@
 import asyncio
 
-from gi.repository import IgnisNotificationsGLib
 from ignis import utils, widgets
+from ignis_notifications import Notification
+
+
+async def dismiss(notification):
+    await notification.dismiss()
+
+
+async def invoke(action):
+    await action.invoke()
 
 
 class ScreenshotLayout(widgets.Box):
-    def __init__(self, notification: IgnisNotificationsGLib.Notification) -> None:
+    def __init__(self, notification: Notification) -> None:
         super().__init__(
             vertical=True,
             hexpand=True,
@@ -13,7 +21,7 @@ class ScreenshotLayout(widgets.Box):
                 widgets.Box(
                     child=[
                         widgets.Picture(
-                            image=notification.props.icon,
+                            image=notification.icon,
                             content_fit="cover",
                             width=1920 // 7,
                             height=1080 // 7,
@@ -27,7 +35,9 @@ class ScreenshotLayout(widgets.Box):
                             valign="start",
                             hexpand=True,
                             css_classes=["notification-close"],
-                            on_click=lambda x: notification.close(),
+                            on_click=lambda x: asyncio.create_task(
+                                dismiss(notification)
+                            ),
                         ),
                     ],
                 ),
@@ -50,7 +60,9 @@ class ScreenshotLayout(widgets.Box):
                         widgets.Button(
                             child=widgets.Label(label="Close"),
                             css_classes=["notification-action"],
-                            on_click=lambda x: notification.close(),
+                            on_click=lambda x: asyncio.create_task(
+                                dismiss(notification)
+                            ),
                         ),
                     ],
                 ),
@@ -59,7 +71,7 @@ class ScreenshotLayout(widgets.Box):
 
 
 class NormalLayout(widgets.Box):
-    def __init__(self, notification: IgnisNotificationsGLib.Notification) -> None:
+    def __init__(self, notification: Notification) -> None:
         super().__init__(
             vertical=True,
             hexpand=True,
@@ -67,8 +79,8 @@ class NormalLayout(widgets.Box):
                 widgets.Box(
                     child=[
                         widgets.Icon(
-                            image=notification.props.icon
-                            if notification.props.icon
+                            image=notification.icon
+                            if notification.icon
                             else "dialog-information-symbolic",
                             pixel_size=48,
                             halign="start",
@@ -80,17 +92,17 @@ class NormalLayout(widgets.Box):
                             child=[
                                 widgets.Label(
                                     ellipsize="end",
-                                    label=notification.props.summary,
+                                    label=notification.summary,
                                     halign="start",
-                                    visible=notification.props.summary != "",
+                                    visible=notification.summary != "",
                                     css_classes=["notification-summary"],
                                 ),
                                 widgets.Label(
-                                    label=notification.props.body,
+                                    label=notification.body,
                                     ellipsize="end",
                                     halign="start",
                                     css_classes=["notification-body"],
-                                    visible=notification.props.body != "",
+                                    visible=notification.body != "",
                                 ),
                             ],
                         ),
@@ -102,8 +114,8 @@ class NormalLayout(widgets.Box):
                             valign="start",
                             hexpand=True,
                             css_classes=["notification-close"],
-                            on_click=lambda x: notification.dismiss_async(
-                                None, lambda x, res: x.dismiss_finish(res)
+                            on_click=lambda x: asyncio.create_task(
+                                dismiss(notification)
                             ),
                         ),
                     ],
@@ -111,16 +123,16 @@ class NormalLayout(widgets.Box):
                 widgets.Box(
                     child=[
                         widgets.Button(
-                            child=widgets.Label(label=action.props.label),
-                            on_click=lambda x, action=action: action.invoke_async(
-                                None, lambda x, res: x.invoke_finish(res)
+                            child=widgets.Label(label=action.label),
+                            on_click=lambda x, action=action: asyncio.create_task(
+                                invoke(action)
                             ),
                             css_classes=["notification-action"],
                         )
-                        for action in notification.props.actions
+                        for action in notification.actions
                     ],
                     homogeneous=True,
-                    style="margin-top: 0.75rem;" if notification.props.actions else "",
+                    style="margin-top: 0.75rem;" if notification.actions else "",
                     spacing=10,
                 ),
             ],
@@ -128,10 +140,10 @@ class NormalLayout(widgets.Box):
 
 
 class NotificationWidget(widgets.Box):
-    def __init__(self, notification: IgnisNotificationsGLib.Notification) -> None:
+    def __init__(self, notification: Notification) -> None:
         layout: NormalLayout | ScreenshotLayout
 
-        if notification.props.app_name == "grimblast":
+        if notification.app_name == "grimblast":
             layout = ScreenshotLayout(notification)
         else:
             layout = NormalLayout(notification)

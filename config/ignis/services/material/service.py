@@ -1,23 +1,23 @@
 #!/usr/bin/python
-import os
 import asyncio
-from gi.repository import GLib  # type: ignore
-from jinja2 import Template
-from PIL import Image
-from materialyoucolor.quantize import QuantizeCelebi
-from materialyoucolor.hct import Hct
-from materialyoucolor.scheme.scheme_tonal_spot import SchemeTonalSpot
-from materialyoucolor.dynamiccolor.material_dynamic_colors import MaterialDynamicColors
-from materialyoucolor.score.score import Score
+import os
 
+from gi.repository import GLib  # type: ignore
 from ignis import utils
-from ignis.css_manager import CssManager
 from ignis.base_service import BaseService
+from ignis.css_manager import CssManager
 from ignis.options import options
+from jinja2 import Template
+from materialyoucolor.dynamiccolor.material_dynamic_colors import MaterialDynamicColors
+from materialyoucolor.hct import Hct
+from materialyoucolor.quantize import QuantizeCelebi
+from materialyoucolor.scheme.scheme_tonal_spot import SchemeTonalSpot
+from materialyoucolor.score.score import Score
+from PIL import Image
 from user_options import user_options
 
-from .constants import MATERIAL_CACHE_DIR, TEMPLATES, SAMPLE_WALL
-from .util import rgba_to_hex, calculate_optimal_size
+from .constants import MATERIAL_CACHE_DIR, SAMPLE_WALL, TEMPLATES
+from .util import calculate_optimal_size, rgba_to_hex
 
 css_manager = CssManager.get_default()
 
@@ -107,15 +107,6 @@ class MaterialService(BaseService):
         with open(output_file, "w") as file:
             file.write(template_rendered)
 
-    async def __reload_gtk_theme(self) -> None:
-        THEME_CMD = "gsettings set org.gnome.desktop.interface gtk-theme {}"
-        COLOR_SCHEME_CMD = "gsettings set org.gnome.desktop.interface color-scheme {}"
-        await utils.exec_sh_async(THEME_CMD.format("Adwaita"))
-        await utils.exec_sh_async(THEME_CMD.format("Material"))
-        await utils.exec_sh_async(COLOR_SCHEME_CMD.format("default"))
-        await utils.exec_sh_async(COLOR_SCHEME_CMD.format("prefer-dark"))
-        await utils.exec_sh_async(COLOR_SCHEME_CMD.format("default"))
-
     async def __setup(self, image_path: str) -> None:
         try:
             await utils.exec_sh_async("pkill -SIGUSR1 kitty")
@@ -123,4 +114,3 @@ class MaterialService(BaseService):
             ...
         options.wallpaper.set_wallpaper_path(image_path)
         css_manager.reload_all_css()
-        # await self.__reload_gtk_theme()

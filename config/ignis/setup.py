@@ -1,20 +1,40 @@
-import gi
+import asyncio
 
-gi.require_version("IgnisNotificationsGLib", "0.1")
-
-from gi.repository import IgnisNotificationsGLib
+from ignis_mpris import MprisService
+from ignis_notifications import NotificationService
 
 global NOTIFICATIONS_SERVICE
 NOTIFICATIONS_SERVICE = None
 
+global MPRIS_SERVICE
+MPRIS_SERVICE = None
 
-def get_notification_service() -> IgnisNotificationsGLib.Service:
+
+async def run(service):
+    await service.run()
+
+
+def get_notification_service() -> NotificationService:
     global NOTIFICATIONS_SERVICE
 
     if NOTIFICATIONS_SERVICE:
         return NOTIFICATIONS_SERVICE
     else:
-        service = IgnisNotificationsGLib.Service.new()
-        service.run_async(None, lambda x, res: service.run_finish(res))
+        service = NotificationService()
         NOTIFICATIONS_SERVICE = service
+
+        asyncio.create_task(run(service))
+        return service
+
+
+def get_mpris_service() -> MprisService:
+    global MPRIS_SERVICE
+
+    if MPRIS_SERVICE:
+        return MPRIS_SERVICE
+    else:
+        service = MprisService()
+        MPRIS_SERVICE = service
+
+        asyncio.create_task(run(service))
         return service

@@ -4,6 +4,10 @@
       enable = true;
       package = pkgs.niri;
     };
+
+    services.gnome.gnome-keyring.enable = true;
+    security.pam.services.login.enableGnomeKeyring = true;
+    services.displayManager.gdm.enable = true;
   };
 
   flake.homeModules.niri = {

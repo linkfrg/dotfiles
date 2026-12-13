@@ -38,7 +38,9 @@
           pillow
         ]
         ++ [
-          inputs.ignis.packages.${pkgs.system}.ignis-notifications-glib
+          inputs.ignis.packages.${pkgs.system}.ignis-applications
+          inputs.ignis.packages.${pkgs.system}.ignis-notifications
+          inputs.ignis.packages.${pkgs.system}.ignis-mpris
         ];
     };
 

@@ -48,10 +48,8 @@
       gnome-calculator
       snapshot
       pavucontrol
-      obsidian
       ferdium
       gapless
-      super-productivity
       libreoffice
       gnome-clocks
     ];

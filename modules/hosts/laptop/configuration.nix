@@ -41,18 +41,18 @@
       self.nixosModules.homeManager
 
       self.nixosModules.suspendThenHibernate
+      self.nixosModules.nixLd
 
       self.nixosModules.intelGraphics
       self.nixosModules.bluetooth
       self.nixosModules.powerProfilesDaemon
       self.nixosModules.upower
+      self.nixosModules.gpu-screen-recorder
       ./_hardware-configuration.nix
     ];
 
     networking.hostName = "laptop";
     services.logind.settings.Login.HandlePowerKey = "ignore";
-
-    networking.networkmanager.wifi.backend = "iwd";
 
     home-manager.users.link = {
       imports = [
@@ -79,5 +79,11 @@
     };
 
     system.stateVersion = "25.05";
+    services.printing = {
+      enable = true;
+      drivers = [pkgs.epson-escpr];
+    };
+
+    users.users.link.extraGroups = ["lp"];
   };
 }

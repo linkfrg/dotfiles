@@ -1,19 +1,13 @@
 import re
-import asyncio
+
 from ignis import widgets
+from ignis.menu_model import IgnisMenuItem, IgnisMenuModel, IgnisMenuSeparator
 from ignis.window_manager import WindowManager
-from ignis.services.applications import (
-    ApplicationsService,
-    Application,
-    ApplicationAction,
-)
-from ignis import utils
-from ignis.menu_model import IgnisMenuModel, IgnisMenuItem, IgnisMenuSeparator
-from gi.repository import Gio  # type: ignore
+from ignis_applications import ApplicationService, DesktopApp
 
 window_manager = WindowManager.get_default()
 
-applications = ApplicationsService.get_default()
+applications = ApplicationService()
 
 TERMINAL_FORMAT = "kitty %command%"
 
@@ -34,13 +28,13 @@ def is_url(url: str) -> bool:
 
 
 class LauncherAppItem(widgets.Button):
-    def __init__(self, application: Application) -> None:
-        self._menu = widgets.PopoverMenu()
+    def __init__(self, application: DesktopApp) -> None:
+        # self._menu = widgets.PopoverMenu()
 
         self._application = application
         super().__init__(
             on_click=lambda x: self.launch(),
-            on_right_click=lambda x: self._menu.popup(),
+            # on_right_click=lambda x: self._menu.popup(),
             css_classes=["launcher-app"],
             child=widgets.Box(
                 child=[
@@ -51,20 +45,20 @@ class LauncherAppItem(widgets.Button):
                         max_width_chars=30,
                         css_classes=["launcher-app-label"],
                     ),
-                    self._menu,
+                    # self._menu,
                 ]
             ),
         )
-        self.__sync_menu()
-        application.connect("notify::is-pinned", lambda x, y: self.__sync_menu())
+        # self.__sync_menu()
+        # application.connect("notify::is-pinned", lambda x, y: self.__sync_menu())
 
     def launch(self) -> None:
-        self._application.launch(terminal_format=TERMINAL_FORMAT)
+        self._application.launch()
         window_manager.close_window("ignis_LAUNCHER")
 
-    def launch_action(self, action: ApplicationAction) -> None:
-        action.launch()
-        window_manager.close_window("ignis_LAUNCHER")
+    # def launch_action(self, action: ApplicationAction) -> None:
+    #     action.launch()
+    #     window_manager.close_window("ignis_LAUNCHER")
 
     def __sync_menu(self) -> None:
         self._menu.model = IgnisMenuModel(
@@ -84,52 +78,6 @@ class LauncherAppItem(widgets.Button):
                 label="Unpin", on_activate=lambda x: self._application.unpin()
             ),
         )
-
-
-class SearchWebButton(widgets.Button):
-    def __init__(self, query: str):
-        self._query = query
-        self._url = ""
-
-        browser_desktop_file = utils.exec_sh(
-            "xdg-settings get default-web-browser"
-        ).stdout.replace("\n", "")
-
-        app_info = Gio.DesktopAppInfo.new(desktop_id=browser_desktop_file)
-
-        icon_name = "applications-internet-symbolic"
-        if app_info:
-            icon_string = app_info.get_string("Icon")
-            if icon_string:
-                icon_name = icon_string
-
-        if not query.startswith(("http://", "https://")) and "." in query:
-            query = "https://" + query
-
-        if is_url(query):
-            label = f"Visit {query}"
-            self._url = query
-        else:
-            label = "Search in Google"
-            self._url = f"https://www.google.com/search?q={query.replace(' ', '+')}"
-
-        super().__init__(
-            on_click=lambda x: self.launch(),
-            css_classes=["launcher-app"],
-            child=widgets.Box(
-                child=[
-                    widgets.Icon(image=icon_name, pixel_size=48),
-                    widgets.Label(
-                        label=label,
-                        css_classes=["launcher-app-label"],
-                    ),
-                ]
-            ),
-        )
-
-    def launch(self) -> None:
-        asyncio.create_task(utils.exec_sh_async(f"xdg-open {self._url}"))
-        window_manager.close_window("ignis_LAUNCHER")
 
 
 class Launcher(widgets.Window):
@@ -206,9 +154,6 @@ class Launcher(widgets.Window):
             self._app_list.visible = False
             return
 
-        apps = applications.search(applications.apps, query)
-        if apps == []:
-            self._app_list.child = [SearchWebButton(query)]
-        else:
-            self._app_list.visible = True
-            self._app_list.child = [LauncherAppItem(i) for i in apps[:5]]
+        apps = applications.search_by_name(query)
+        self._app_list.visible = True
+        self._app_list.child = [LauncherAppItem(i) for i in apps[:5]]

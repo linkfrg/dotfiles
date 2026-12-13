@@ -1,8 +1,7 @@
-from gi.repository import (  # type: ignore  # pyright: ignore
-    IgnisNotificationsGLib,
-)
-from ignis import utils, widgets
+import asyncio
 
+from ignis import utils, widgets
+from ignis_notifications import Notification
 from setup import get_notification_service
 
 from ...shared_widgets import NotificationWidget
@@ -10,12 +9,16 @@ from ...shared_widgets import NotificationWidget
 service = get_notification_service()
 
 
+async def clear_notifications():
+    await service.clear_notifications()
+
+
 class Popup(widgets.Revealer):
-    def __init__(self, notification: IgnisNotificationsGLib.Notification, **kwargs):
+    def __init__(self, notification: Notification, **kwargs):
         widget = NotificationWidget(notification)
         super().__init__(child=widget, transition_type="slide_down", **kwargs)
 
-        notification.connect("closed", lambda x, _reason: self.destroy())
+        notification.on_closed(lambda _: self.destroy())
 
     def destroy(self):
         self.reveal_child = False
@@ -41,23 +44,21 @@ class NotificationList(widgets.Box):
         else:
             self.__set_no_notifications()
 
-        service.connect(
-            "notified",
-            lambda x, id, notification, replace: self.__on_notified(notification),
+        service.on_notified(
+            lambda id, notification, replace: self.__on_notified(notification)
         )
 
-        service.connect("notifications-cleared", lambda x: self.__clear())
+        service.on_notifications_cleared(lambda: self.__clear())
 
-        service.connect(
-            "closed",
-            lambda _, __, ___: (
+        service.on_notification_closed(
+            lambda _, __: (
                 self.__set_no_notifications()
-                if len(service.get_notifications()) == 0
+                if len(service.notifications) == 0
                 else None
             ),
         )
 
-    def __on_notified(self, notification: IgnisNotificationsGLib.Notification) -> None:
+    def __on_notified(self, notification: Notification) -> None:
         if self._no_notifications:
             self.set_child([])
             self._no_notifications = False
@@ -92,7 +93,7 @@ class NotificationList(widgets.Box):
         self._no_notifications = True
 
     def __load_notifications(self) -> list[widgets.Label | Popup]:
-        notifications = service.get_notifications()
+        notifications = service.notifications
         notifications.reverse()
 
         contents: list[widgets.Label | Popup] = [
@@ -118,13 +119,10 @@ class NotificationCenter(widgets.Box):
                             # label=notifications.bind(
                             #     "notifications", lambda value: str(len(value))
                             # ),
-                            label=str(len(service.get_notifications())),
+                            label=str(len(service.notifications)),
                             css_classes=["notification-count"],
-                            setup=lambda x: service.connect(
-                                "notify::notifications",
-                                lambda _, __: x.set_label(
-                                    str(len(service.get_notifications()))
-                                ),
+                            setup=lambda x: service.on_notify_notifications(
+                                lambda: x.set_label(str(len(service.notifications))),
                             ),
                         ),
                         widgets.Label(
@@ -135,9 +133,8 @@ class NotificationCenter(widgets.Box):
                             child=widgets.Label(label="Clear all"),
                             halign="end",
                             hexpand=True,
-                            on_click=lambda x: service.clear_notifications_async(
-                                None,
-                                lambda x, res: service.clear_notifications_finish(res),
+                            on_click=lambda x: asyncio.create_task(
+                                clear_notifications()
                             ),
                             css_classes=["notification-clear-all"],
                         ),

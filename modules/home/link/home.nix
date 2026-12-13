@@ -30,6 +30,7 @@
       self.homeModules.zoxide
       self.homeModules.userDirs
       self.homeModules.mimeApps
+      self.homeModules.spotify
     ];
 
     home.username = "link";
