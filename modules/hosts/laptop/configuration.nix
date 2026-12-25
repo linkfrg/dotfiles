@@ -42,6 +42,7 @@
 
       self.nixosModules.suspendThenHibernate
       self.nixosModules.nixLd
+      self.nixosModules.zram
 
       self.nixosModules.intelGraphics
       self.nixosModules.bluetooth

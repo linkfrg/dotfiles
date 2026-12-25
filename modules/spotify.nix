@@ -11,17 +11,9 @@
 
       enabledExtensions = with spicePkgs.extensions; [
         adblock
-        # hidePodcasts
-        # shuffle
+        hidePodcasts
+        shuffle
       ];
-      # enabledCustomApps = with spicePkgs.apps; [
-      #   newReleases
-      #   ncsVisualizer
-      # ];
-      # enabledSnippets = with spicePkgs.snippets; [
-      #   rotatingCoverart
-      #   pointer
-      # ];
 
       theme = spicePkgs.themes.catppuccin;
       colorScheme = "mocha";
